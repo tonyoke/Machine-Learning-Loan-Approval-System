@@ -181,49 +181,70 @@ with st.sidebar:
 st.markdown(
     """
     <style>
-      .block-container {padding-top: 2rem; padding-bottom: 2rem; max-width: 1180px;}
-      [data-testid="stSidebar"] {background: #111827;}
-      [data-testid="stSidebar"] * {color: #f8fafc;}
+      .stApp {
+        background: #F4F7FA;
+        color: #172033;
+      }
+      .block-container {padding-top: 1.8rem; padding-bottom: 2rem; max-width: 1180px;}
+      [data-testid="stSidebar"] {
+        background: #13233A;
+        border-right: 1px solid #223550;
+      }
+      [data-testid="stSidebar"] * {color: #F8FAFC;}
       [data-testid="stSidebar"] .stTextInput input,
-      [data-testid="stSidebar"] .stNumberInput input {color: #111827; background: #ffffff;}
-      [data-testid="stSidebar"] .profile-card {
-        display:flex; align-items:center; gap:12px; padding:12px 10px;
-        margin-bottom:8px; border:1px solid #334155; border-radius:14px;
-        background:linear-gradient(135deg,#1f2937,#172033);
+      [data-testid="stSidebar"] .stNumberInput input {
+        color: #172033;
+        background: #FFFFFF;
       }
-      [data-testid="stSidebar"] .avatar {
-        width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
-        background:#14b8a6;color:white;font-weight:800;
-      }
-      [data-testid="stSidebar"] .profile-name {font-size:18px;font-weight:800;}
-      [data-testid="stSidebar"] .profile-role {font-size:12px;color:#94a3b8;}
       [data-testid="stSidebar"] [data-testid="stImage"] img {
-        border-radius:50%; object-fit:cover; border:2px solid #14b8a6;
+        border-radius:50%; object-fit:cover; border:2px solid #38B2AC;
         aspect-ratio:1 / 1;
       }
       .hero {
-        padding:24px 28px;border-radius:18px;color:white;
-        background:linear-gradient(112deg,#0f172a 0%,#172554 55%,#0f766e 100%);
-        margin-bottom:18px;box-shadow:0 14px 34px rgba(15,23,42,.14);
+        padding:26px 30px;border-radius:12px;color:white;
+        background:linear-gradient(112deg,#13233A 0%,#1E3A5F 65%,#0F766E 100%);
+        margin-bottom:20px;box-shadow:0 10px 24px rgba(30,58,95,.12);
+        border-left:4px solid #38B2AC;
       }
       .hero h1 {margin:0;font-size:34px;line-height:1.15;}
-      .hero p {margin:8px 0 0;color:#cbd5e1;font-size:16px;}
+      .hero p {margin:8px 0 0;color:#D9E5F3;font-size:16px;}
       .status-chip {
         display:inline-block;padding:6px 10px;border-radius:999px;
-        background:rgba(45,212,191,.16);color:#99f6e4;font-size:12px;font-weight:700;
+        background:rgba(56,178,172,.18);color:#CCFBF1;font-size:12px;font-weight:700;
         margin-bottom:10px;
       }
-      .info-card {
-        border:1px solid #e2e8f0;border-radius:14px;padding:18px;
-        background:white;height:100%;
-      }
-      .info-card h3 {margin:0 0 6px;font-size:15px;color:#475569;}
-      .info-card p {margin:0;font-size:20px;font-weight:800;color:#0f172a;}
       div[data-testid="stMetric"] {
-        background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:15px;
+        background:#FFFFFF;border:1px solid #DCE4EC;border-radius:10px;padding:16px;
+        box-shadow:0 3px 10px rgba(30,58,95,.04);
       }
-      .stTabs [data-baseweb="tab-list"] {gap:8px;}
-      .stTabs [data-baseweb="tab"] {padding:10px 16px;border-radius:10px;}
+      .stTabs [data-baseweb="tab-list"] {
+        gap:6px;
+        background:#FFFFFF;
+        border:1px solid #DCE4EC;
+        border-radius:10px;
+        padding:5px;
+      }
+      .stTabs [data-baseweb="tab"] {
+        height:42px;
+        padding:8px 16px;
+        border-radius:7px;
+        color:#5A6678;
+      }
+      .stTabs [aria-selected="true"] {
+        background:#E8F3F1;
+        color:#0F766E;
+        font-weight:700;
+      }
+      [data-testid="stForm"] {
+        background:#FFFFFF;
+        border:1px solid #DCE4EC;
+        border-radius:10px;
+        padding:20px;
+        box-shadow:0 3px 10px rgba(30,58,95,.04);
+      }
+      div[data-testid="stHorizontalBlock"] [data-testid="stMetric"] {
+        border-left:3px solid #0F766E;
+      }
     </style>
     """,
     unsafe_allow_html=True,
