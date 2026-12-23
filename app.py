@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import io
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +27,7 @@ EXPECTED_FEATURES: list[str] = [
 DEFAULT_MODEL_PATHS: list[Path] = [
     Path("models/model.pkl"),
     Path("model.pkl"),
+    Path("loan_approval_model.zip"),
 ]
 
 st.set_page_config(
@@ -43,13 +46,26 @@ def load_model(model_path: str) -> Any:
     path = Path(model_path)
     if not path.exists():
         raise FileNotFoundError(f"Model file not found at: {path.resolve()}")
-    model = joblib.load(path)
+    if path.suffix.lower() == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            model_members = [
+                name
+                for name in archive.namelist()
+                if name.lower().endswith((".pkl", ".joblib"))
+                and not name.startswith("__MACOSX/")
+            ]
+            if not model_members:
+                raise ValueError(f"No .pkl or .joblib model found inside: {path}")
+            model_data = archive.read(model_members[0])
+        model = joblib.load(io.BytesIO(model_data))
+    else:
+        model = joblib.load(path)
     return model
 
 
 def resolve_model_path() -> Path | None:
     for candidate in DEFAULT_MODEL_PATHS:
-        if candidate.exists():
+        if candidate.is_file():
             return candidate
     return None
 
@@ -88,16 +104,47 @@ def run_prediction(model: Any, df: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
+def decision_for_prediction(raw_label: Any, confidence: float | None) -> tuple[str, str]:
+    label = str(raw_label)
+    if label.lower() in {"1", "class 1", "approved", "approve", "yes", "low risk", "low-risk"}:
+        return "Likely Approved", "success"
+    if label.lower() in {"0", "class 0", "rejected", "reject", "no", "high risk", "high-risk"}:
+        return "Further Review", "warning"
+    return f"Model Outcome: {label}", "info"
+
+
+def risk_tier(confidence: float) -> str:
+    if confidence >= 0.80:
+        return "High confidence"
+    if confidence >= 0.60:
+        return "Moderate confidence"
+    return "Low confidence"
+
+
 # ---------------------------------------------------------------------------
 # Sidebar
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.title("⚙️ Model Settings")
+    st.markdown(
+        """
+        <div class="profile-card">
+          <div class="avatar">OK</div>
+          <div>
+            <div class="profile-name">Okezie</div>
+            <div class="profile-role">Credit Risk Analyst</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    analyst_name = st.text_input("Analyst name", value="Okezie")
+
+    st.markdown("### Model configuration")
     resolved_path = resolve_model_path()
     model_path_input = st.text_input(
         "Model Artifact Path",
         value=str(resolved_path) if resolved_path else "models/model.pkl",
-        help="Path to the joblib/pickle RandomForestClassifier file in the repo.",
+        help="Path to a joblib/pickle RandomForestClassifier or a ZIP archive containing it.",
     )
 
     model = None
@@ -109,8 +156,9 @@ with st.sidebar:
         logger.exception("Failed to load model")
 
     st.divider()
-    st.subheader("Model Metadata")
+    st.markdown("### Model metadata")
     if model is not None:
+        st.success("System operational")
         st.caption(f"Estimator: `{type(model).__name__}`")
         st.caption(f"Trees (`n_estimators`): `{getattr(model, 'n_estimators', 'N/A')}`")
         st.caption(f"Features (`n_features_in_`): `{getattr(model, 'n_features_in_', 'N/A')}`")
@@ -125,86 +173,194 @@ with st.sidebar:
 # ---------------------------------------------------------------------------
 # Main UI
 # ---------------------------------------------------------------------------
-st.title("📊 Credit & Loan Risk Classifier")
-st.write(
-    "Industry-ready Streamlit inference app backed by a serialized "
-    "`RandomForestClassifier` trained on demographic and credit features."
+st.markdown(
+    """
+    <style>
+      .block-container {padding-top: 2rem; padding-bottom: 2rem; max-width: 1180px;}
+      [data-testid="stSidebar"] {background: #111827;}
+      [data-testid="stSidebar"] * {color: #f8fafc;}
+      [data-testid="stSidebar"] .stTextInput input,
+      [data-testid="stSidebar"] .stNumberInput input {color: #111827; background: #ffffff;}
+      [data-testid="stSidebar"] .profile-card {
+        display:flex; align-items:center; gap:12px; padding:12px 10px;
+        margin-bottom:8px; border:1px solid #334155; border-radius:14px;
+        background:linear-gradient(135deg,#1f2937,#172033);
+      }
+      [data-testid="stSidebar"] .avatar {
+        width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+        background:#14b8a6;color:white;font-weight:800;
+      }
+      [data-testid="stSidebar"] .profile-name {font-size:18px;font-weight:800;}
+      [data-testid="stSidebar"] .profile-role {font-size:12px;color:#94a3b8;}
+      .hero {
+        padding:24px 28px;border-radius:18px;color:white;
+        background:linear-gradient(112deg,#0f172a 0%,#172554 55%,#0f766e 100%);
+        margin-bottom:18px;box-shadow:0 14px 34px rgba(15,23,42,.14);
+      }
+      .hero h1 {margin:0;font-size:34px;line-height:1.15;}
+      .hero p {margin:8px 0 0;color:#cbd5e1;font-size:16px;}
+      .status-chip {
+        display:inline-block;padding:6px 10px;border-radius:999px;
+        background:rgba(45,212,191,.16);color:#99f6e4;font-size:12px;font-weight:700;
+        margin-bottom:10px;
+      }
+      .info-card {
+        border:1px solid #e2e8f0;border-radius:14px;padding:18px;
+        background:white;height:100%;
+      }
+      .info-card h3 {margin:0 0 6px;font-size:15px;color:#475569;}
+      .info-card p {margin:0;font-size:20px;font-weight:800;color:#0f172a;}
+      div[data-testid="stMetric"] {
+        background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:15px;
+      }
+      .stTabs [data-baseweb="tab-list"] {gap:8px;}
+      .stTabs [data-baseweb="tab"] {padding:10px 16px;border-radius:10px;}
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
+
+st.markdown(
+    f"""
+    <div class="hero">
+      <div class="status-chip">● LIVE CREDIT DECISION SYSTEM</div>
+      <h1>Credit & Loan Risk Intelligence</h1>
+      <p>Welcome, {analyst_name}. Analyze one applicant or score a complete portfolio.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+top1, top2, top3 = st.columns(3)
+top1.metric("Model", "Random Forest")
+top2.metric("Input Features", len(EXPECTED_FEATURES))
+top3.metric("Status", "Ready" if model is not None else "Unavailable")
 
 if model is None:
     st.warning(
-        "Upload your `.pkl` artifact to `models/model.pkl` in your GitHub repository "
-        "or verify the path in the sidebar."
+        "Upload a `.pkl` artifact to `models/model.pkl`, or a ZIP archive containing "
+        "the `.pkl` to the repository root, then verify the path in the sidebar."
     )
     st.stop()
 
 tab_single, tab_batch, tab_explain = st.tabs(
-    ["Single Applicant", "Batch CSV Scoring", "Model Diagnostics"]
+    ["Single Applicant", "Batch Portfolio", "Model Insights"]
 )
 
 with tab_single:
-    st.subheader("Single Applicant Assessment")
-    col1, col2 = st.columns(2)
-    with col1:
-        age = st.number_input("Age", min_value=18, max_value=100, value=35, step=1)
-        credit_score = st.number_input(
-            "Credit Score", min_value=300, max_value=850, value=700, step=1
-        )
-    with col2:
-        annual_income = st.number_input(
-            "Annual Income", min_value=0.0, max_value=10_000_000.0, value=75000.0, step=1000.0
-        )
-        existing_loan_amount = st.number_input(
-            "Existing Loan Amount",
-            min_value=0.0,
-            max_value=10_000_000.0,
-            value=15000.0,
-            step=500.0,
-        )
+    st.subheader("Applicant assessment")
+    st.caption("Complete the applicant profile, then run the credit risk model.")
 
-    if st.button("Predict Risk", type="primary"):
-        input_df = pd.DataFrame(
-            [
-                {
-                    "Age": age,
-                    "Annual_Income": annual_income,
-                    "Credit_Score": credit_score,
-                    "Existing_Loan_Amount": existing_loan_amount,
-                }
-            ]
-        )
+    with st.form("applicant_assessment", clear_on_submit=False):
+        identity1, identity2 = st.columns([1.4, 1])
+        with identity1:
+            applicant_name = st.text_input("Applicant name", value="John Doe")
+        with identity2:
+            application_id = st.text_input("Application ID", value="APP-1001")
+
+        col1, col2 = st.columns(2)
+        with col1:
+            age = st.number_input("Age", min_value=18, max_value=100, value=35, step=1)
+            credit_score = st.slider("Credit score", 300, 850, 700, 1)
+        with col2:
+            annual_income = st.number_input(
+                "Annual income", min_value=0.0, max_value=10_000_000.0,
+                value=75000.0, step=1000.0, format="%.2f",
+            )
+            existing_loan_amount = st.number_input(
+                "Existing loan amount",
+                min_value=0.0,
+                max_value=10_000_000.0,
+                value=15000.0,
+                step=500.0,
+                format="%.2f",
+            )
+
+        submitted = st.form_submit_button("Run risk assessment", type="primary", use_container_width=True)
+
+    if submitted:
+        input_df = pd.DataFrame([{
+            "Age": age,
+            "Annual_Income": annual_income,
+            "Credit_Score": credit_score,
+            "Existing_Loan_Amount": existing_loan_amount,
+        }])
         try:
             scored = run_prediction(model, input_df)
-            pred_label = scored.loc[0, "Predicted_Class"]
-            confidence = scored.loc[0, "Confidence"] if "Confidence" in scored.columns else None
+            raw_label = scored.loc[0, "Predicted_Class"]
+            confidence = float(scored.loc[0, "Confidence"]) if "Confidence" in scored.columns else None
+            decision, level = decision_for_prediction(raw_label, confidence)
 
-            m1, m2 = st.columns(2)
-            m1.metric("Predicted Outcome", pred_label)
-            if confidence is not None:
-                m2.metric("Confidence", f"{confidence * 100:.2f}%")
+            st.divider()
+            st.markdown("#### Assessment decision")
+            r1, r2, r3 = st.columns(3)
+            r1.metric("Applicant", applicant_name)
+            r2.metric("Decision", decision)
+            r3.metric("Confidence", f"{confidence * 100:.2f}% " if confidence is not None else "N/A")
 
-            st.dataframe(scored, use_container_width=True)
+            if level == "success":
+                st.success(f"{applicant_name} — {decision}. Application ID: {application_id}")
+            elif level == "warning":
+                st.warning(
+                    f"{applicant_name} — {decision}. Manual underwriting review is recommended. "
+                    f"Application ID: {application_id}"
+                )
+            else:
+                st.info(f"{applicant_name} — {decision}. Application ID: {application_id}")
+
+            debt_ratio = (
+                existing_loan_amount / annual_income
+                if annual_income > 0
+                else float("inf")
+            )
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Credit score", f"{credit_score}")
+            c2.metric("Existing debt / income", "N/A" if debt_ratio == float("inf") else f"{debt_ratio:.2%}")
+            c3.metric("Confidence tier", risk_tier(confidence) if confidence is not None else "Unavailable")
+
+            with st.expander("View model response details"):
+                st.dataframe(scored, use_container_width=True)
         except Exception as exc:
             st.error(f"Inference failed: {exc}")
 
 with tab_batch:
-    st.subheader("Batch CSV Scoring")
+    st.subheader("Batch portfolio scoring")
+    st.caption("Upload a CSV containing Age, Annual_Income, Credit_Score, and Existing_Loan_Amount.")
+
     template_df = pd.DataFrame(columns=EXPECTED_FEATURES)
     st.download_button(
-        "Download CSV Template",
+        "Download CSV template",
         data=template_df.to_csv(index=False).encode("utf-8"),
-        file_name="input_template.csv",
+        file_name="loan_application_template.csv",
         mime="text/csv",
     )
 
-    uploaded_file = st.file_uploader("Upload CSV", type=["csv"])
+    uploaded_file = st.file_uploader("Upload applicant CSV", type=["csv"])
     if uploaded_file is not None:
         try:
             batch_df = pd.read_csv(uploaded_file)
             scored_batch = run_prediction(model, batch_df)
+            scored_batch["Decision"] = [
+                decision_for_prediction(label, confidence)[0]
+                for label, confidence in zip(
+                    scored_batch["Predicted_Class"],
+                    scored_batch["Confidence"] if "Confidence" in scored_batch.columns else [None] * len(scored_batch),
+                )
+            ]
+
+            b1, b2, b3 = st.columns(3)
+            b1.metric("Applications", len(scored_batch))
+            b2.metric(
+                "Likely approved",
+                int(scored_batch["Decision"].eq("Likely Approved").sum()),
+            )
+            b3.metric(
+                "Further review",
+                int(scored_batch["Decision"].eq("Further Review").sum()),
+            )
             st.dataframe(scored_batch, use_container_width=True)
             st.download_button(
-                "Download Scored Results",
+                "Download scored portfolio",
                 data=scored_batch.to_csv(index=False).encode("utf-8"),
                 file_name="scored_predictions.csv",
                 mime="text/csv",
