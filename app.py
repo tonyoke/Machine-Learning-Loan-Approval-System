@@ -128,7 +128,7 @@ with st.sidebar:
     profile_image, profile_details = st.columns([0.55, 1.45], gap="small")
     with profile_image:
         st.image(
-            "assets/okezie-profile.jpg",
+            "assets/okezie-profile-face.jpg",
             width=58,
             caption=None,
         )
