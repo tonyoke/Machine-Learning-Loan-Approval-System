@@ -125,18 +125,23 @@ def risk_tier(confidence: float) -> str:
 # Sidebar
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown(
-        """
-        <div class="profile-card">
-          <div class="avatar">OK</div>
-          <div>
-            <div class="profile-name">Okezie</div>
-            <div class="profile-role">Credit Risk Analyst</div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    profile_image, profile_details = st.columns([0.55, 1.45], gap="small")
+    with profile_image:
+        st.image(
+            "assets/okezie-profile.jpg",
+            width=58,
+            caption=None,
+        )
+    with profile_details:
+        st.markdown(
+            """
+            <div style="padding-top:7px">
+              <div style="font-size:18px;font-weight:800;color:#f8fafc">Okezie</div>
+              <div style="font-size:12px;color:#94a3b8">Credit Risk Analyst</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
     analyst_name = st.text_input("Analyst name", value="Okezie")
 
     st.markdown("### Model configuration")
@@ -192,6 +197,10 @@ st.markdown(
       }
       [data-testid="stSidebar"] .profile-name {font-size:18px;font-weight:800;}
       [data-testid="stSidebar"] .profile-role {font-size:12px;color:#94a3b8;}
+      [data-testid="stSidebar"] [data-testid="stImage"] img {
+        border-radius:50%; object-fit:cover; border:2px solid #14b8a6;
+        aspect-ratio:1 / 1;
+      }
       .hero {
         padding:24px 28px;border-radius:18px;color:white;
         background:linear-gradient(112deg,#0f172a 0%,#172554 55%,#0f766e 100%);
